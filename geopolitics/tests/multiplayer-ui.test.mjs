@@ -11,7 +11,7 @@ test('Poker i Remik dla 3-4 graczy: stoly, nazwy, zakryte karty, wyniki', async 
     import Rummy from './src/RummyGame';
     import Poker from './src/PokerGame';
     import {OnlineContext} from './src/ui';
-    import {newRummy} from './src/engines/rummy.mjs';
+    import {newRummy, rummyApply} from './src/engines/rummy.mjs';
     import {newPoker, pokerApply} from './src/engines/poker.mjs';
     import {viewFor} from './server/views.mjs';
     import {setActorNames} from './src/engines/common.mjs';
@@ -31,11 +31,31 @@ test('Poker i Remik dla 3-4 graczy: stoly, nazwy, zakryte karty, wyniki', async 
     screens.onlinePoker = render(<OnlineContext.Provider value={{online: true, opponent: 'Darek', names: ['Celina', 'Darek', 'Ala', 'Bartek']}}><Poker {...props} state={view}/></OnlineContext.Provider>);
     const rummyView = viewFor(newRummy(3, 3), 1);
     screens.onlineRummy = render(<OnlineContext.Provider value={{online: true, opponent: 'Celina', names: ['Bartek', 'Celina', 'Ala']}}><Rummy {...props} state={rummyView}/></OnlineContext.Provider>);
-    module.exports = screens;
+    const waiting = newRummy(12, 4);
+    waiting.turn = 2;
+    const drawn = rummyApply(waiting, {type: 'draw', source: 'stock'});
+    const drawnId = drawn.players[2].hand.at(-1).id;
+    const ownerView = viewFor(drawn, 2);
+    const otherView = viewFor(drawn, 3);
+    const ended = rummyApply(drawn, {type: 'discard', id: drawn.players[2].hand[0].id});
+    module.exports = {screens, draw: {
+      owner: render(<Rummy {...props} state={ownerView}/>),
+      other: render(<Rummy {...props} state={otherView}/>),
+      ownerId: ownerView.players[0].drawnCardId,
+      expectedId: drawnId,
+      otherView: JSON.stringify(otherView),
+      cleared: !('drawnCardId' in ended.players[2]),
+    }};
   `}, bundle: true, platform: 'node', format: 'cjs', packages: 'external', write: false});
   const context = {module: {exports: {}}, exports: {}, require: createRequire(import.meta.url), console, process, structuredClone};
   runInNewContext(result.outputFiles[0].text, context);
-  const s = context.module.exports;
+  const {screens: s, draw} = context.module.exports;
+  assert.equal(draw.ownerId, draw.expectedId);
+  assert.match(draw.owner, /class="drawn-card"/);
+  assert.match(draw.owner, /role="status">Dobrana karta:/);
+  assert.doesNotMatch(draw.other, /class="drawn-card"|Dobrana karta:/);
+  assert.ok(!draw.otherView.includes(JSON.stringify(draw.expectedId)));
+  assert.ok(draw.cleared);
   const hidden = html => (html.match(/aria-label="Zakryta karta"/g) || []).length;
 
   assert.match(s.pokerSetup, /Liczba graczy/); assert.match(s.rummySetup, /Liczba graczy/);

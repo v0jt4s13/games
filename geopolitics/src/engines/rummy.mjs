@@ -60,7 +60,7 @@ export function rummyApply(state,a) {
    const top=s.discard.pop();s.stock=shuffle(s.discard,s);s.discard=[top];s.recycles++;note(s,'Przetasowano stos odrzuconych kart.');
   }
   const source=a.source==='stock'?s.stock:s.discard;assert(source.length,'Stos jest pusty.');
-  const card=source.pop();player.hand.push(card);s.phase='play';note(s,`${actorName(p)}: dobór ${a.source==='stock'?'ze stosu zakrytego':cardLabel(card)}.`);return s;
+  const card=source.pop();player.hand.push(card);player.drawnCardId=card.id;s.phase='play';note(s,`${actorName(p)}: dobór ${a.source==='stock'?'ze stosu zakrytego':cardLabel(card)}.`);return s;
  }
  assert(s.phase==='play','Najpierw dobierz kartę.');
  if(a.type==='meld') {
@@ -73,6 +73,7 @@ export function rummyApply(state,a) {
   assert(player.opened||points>=51,'Pierwsze wyłożenie musi mieć co najmniej 51 punktów łącznie.');
   assert(ids.length<player.hand.length,'Zostaw jedną kartę do końcowego odrzucenia.');
   player.hand=player.hand.filter(c=>!ids.includes(c.id));player.opened=true;
+  if(ids.includes(player.drawnCardId))delete player.drawnCardId;
   for(const group of cards)s.melds.push({id:`meld-${s.turns}-${s.melds.length}`,owner:p,cards:group.sort((a,b)=>a.rank-b.rank)});
   note(s,`${actorName(p)}: wyłożenie ${ids.length} kart (${points} pkt).`);return s;
  }
@@ -81,11 +82,13 @@ export function rummyApply(state,a) {
   const meld=s.melds.find(m=>m.id===a.meld),card=player.hand.find(c=>c.id===a.id);
   assert(meld&&card&&isMeld([...meld.cards,card]),'Tej karty nie można dołożyć do wybranego układu.');
   assert(player.hand.length>1,'Ostatnią kartę odrzuć na stos.');
-  player.hand=player.hand.filter(c=>c.id!==a.id);meld.cards.push(card);meld.cards.sort((a,b)=>a.rank-b.rank);note(s,`${actorName(p)}: dołożenie ${cardLabel(card)}.`);return s;
+  player.hand=player.hand.filter(c=>c.id!==a.id);
+  if(a.id===player.drawnCardId)delete player.drawnCardId;
+  meld.cards.push(card);meld.cards.sort((a,b)=>a.rank-b.rank);note(s,`${actorName(p)}: dołożenie ${cardLabel(card)}.`);return s;
  }
  assert(a.type==='discard','Nieznana akcja.');
  const card=player.hand.find(c=>c.id===a.id);assert(card,'Wybierz jedną kartę do odrzucenia.');
- player.hand=player.hand.filter(c=>c.id!==a.id);s.discard.push(card);s.turns++;
+ player.hand=player.hand.filter(c=>c.id!==a.id);delete player.drawnCardId;s.discard.push(card);s.turns++;
  note(s,`${actorName(p)}: odrzuca ${cardLabel(card)}.`);
  if(!player.hand.length)endRummy(s,p,`${actorName(p)}: wszystkie karty wyłożone. Koniec partii!`);
  else if(s.turns>=(s.maxTurns||200)) {

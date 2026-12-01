@@ -41,7 +41,11 @@ function pokerRotate(s, k) {
 
 function rummyView(s, seat) {
   delete s.rng; s.stock = hidden(s.stock.length, 'stock');
-  if (s.phase !== 'over') s.players.forEach((p, i) => { if (i !== seat) p.hand = hidden(p.hand.length, `rummy${i}`); });
+  s.players.forEach((p, i) => {
+    if (i === seat) return;
+    delete p.drawnCardId;
+    if (s.phase !== 'over') p.hand = hidden(p.hand.length, `rummy${i}`);
+  });
   return s;
 }
 function rummyRotate(s, k) {
